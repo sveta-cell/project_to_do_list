@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Смарт-менеджер задач / ToDo</title>
+    <!-- Font Awesome 6 (бесплатные иконки) для красоты -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Глобальные сбросы и шрифт */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #e8ecf2 0%, #dbe1e9 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            margin: 0;
+        }
+
+        /* Основная карточка — центрированная, с тенью и скруглениями */
+        .todo-card {
+            max-width: 600px;
+            width: 100%;
+            background-color: #fff1bf;
+            border-radius: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            padding: 28px 24px 32px;
+            transition: all 0.2s ease;
+        }
+
+        /* Заголовок с иконкой информации (просто для стиля) */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+        .header h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, #1e293b, #2d3c53);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header i {
+            font-size: 1.8rem;
+            color: #94a3b8;
+            cursor: default;
+            transition: transform 0.2s;
+        }
+        .header i:hover {
+            transform: rotate(10deg) scale(1.05);
+            color: #64748b;
+        }
+
+        /* Поле ввода + кнопка добавить */
+        .add-section {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+        .add-input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 60px;
+            font-size: 1rem;
+            outline: none;
+            background-color: #f8fafc;
+            transition: border 0.15s, box-shadow 0.15s;
+        }
+        .add-input:focus {
+            border-color: #8b5cf6;
+            box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.15);
+            background-color: #ffffff;
+        }
+        .add-btn {
+            background-color: #8b5cf6;
+            border: none;
+            color: white;
+            width: 58px;
+            height: 58px;
+            border-radius: 60px;
+            font-size: 1.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 8px 16px -6px rgba(139, 92, 246, 0.4);
+        }
+        .add-btn:hover {
+            background-color: #7c3aed;
+            transform: scale(1.02);
+        }
+        .add-btn:active {
+            transform: scale(0.97);
+            box-shadow: 0 4px 8px -3px rgba(139, 92, 246, 0.5);
+        }
+
+        /* Фильтры в виде компактных кнопок */
+        .filters {
+            display: flex;
+            gap: 10px;
+            background-color: #c3b6a5;
+            padding: 6px;
+            border-radius: 40px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        .filter-btn {
+            border: none;
+            background: transparent;
+            padding: 8px 22px;
+            border-radius: 40px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            transition: 0.15s;
+            flex: 1;
+            max-width: 130px;
+        }
+        .filter-btn.active {
+            background-color: white;
+            color: #1e293b;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            font-weight: 600;
+        }
+        .filter-btn:hover:not(.active) {
+            background-color: #e6edf5;
+            color: #0f172a;
+        }
+
+        /* Контейнер задач */
+        .tasks-container {
+            margin: 8px 0 12px;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 6px;
+            scrollbar-width: thin;
+        }
+        .tasks-container::-webkit-scrollbar {
+            width: 5px;
+        }
+        .tasks-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+
+        /* Элемент задачи */
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px 10px 12px;
+            background-color: #fff1bf;
+            border-radius: 60px;
+            margin-bottom: 8px;
+            transition: background-color 0.2s, box-shadow 0.2s, opacity 0.3s, transform 0.2s;
+            border: 1px solid transparent;
+            animation: fadeIn 0.25s;
+        }
+        .task-item:hover {
+            background-color: #f8fafc;
+            border-color: #e9eef3;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.02);
+        }
+
+        /* Анимация появления */
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(5px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Чекбокс стилизованный */
+        .checkbox {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 2px solid #cbd5e1;
+            background: white;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 16px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s, border-color 0.15s;
+            color: white;
+            font-size: 14px;
+        }
+        .checkbox.checked {
+            background-color: #8b5cf6;
+            border-color: #8b5cf6;
+        }
+        .checkbox i {
+            font-size: 14px;
+            color: white;
+            pointer-events: none;
+        }
+
+        /* Текст задачи */
+        .task-text {
+            flex: 1;
+            font-size: 1.05rem;
+            color: #1e293b;
+            word-break: break-word;
+            padding-right: 8px;
+            transition: color 0.2s, text-decoration 0.2s;
+            cursor: text;
+        }
+        .task-text.completed {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        /* Режим редактирования — появляется поле ввода */
+        .task-edit-input {
+            flex: 1;
+            font-size: 1.05rem;
+            padding: 8px 12px;
+            border: 2px solid #8b5cf6;
+            border-radius: 30px;
+            outline: none;
+            background: white;
+            margin-right: 10px;
+            font-family: inherit;
+        }
+
+        /* Контейнер кнопок действий */
+        .task-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .task-actions button {
+            background: transparent;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #64748b;
+            transition: background 0.2s, color 0.2s;
+            font-size: 1rem;
+        }
+        .task-actions button:hover {
+            background-color: #e2e8f0;
+            color: #0f172a;
+        }
+        .task-actions .delete-btn:hover {
+            background-color: #fee2e2;
+            color: #b91c1c;
+        }
+        .task-actions .edit-btn:hover {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+
+        /* Нижняя панель со счётчиком и кнопкой очистки */
+        .footer-stats {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 24px;
+            padding-top: 8px;
+            border-top: 2px solid #f1f5f9;
+        }
+        .counter {
+            font-size: 0.95rem;
+            background-color: #f1f5f9;
+            padding: 8px 18px;
+            border-radius: 40px;
+            color: #334155;
+            font-weight: 500;
+        }
+        .clear-completed {
+            background: none;
+            border: none;
+            color: #64748b;
+            font-size: 0.95rem;
+            font-weight: 500;
+            padding: 8px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s, color 0.2s;
+        }
+        .clear-completed:hover {
+            background-color: #f1f5f9;
+            color: #b91c1c;
+        }
+        .clear-completed i {
+            font-size: 0.9rem;
+        }
+
+        /* Маленькая подсказка для редактирования (двойной клик) */
+        .hint {
+            text-align: right;
+            font-size: 0.75rem;
+            color: #a0afbe;
+            margin-top: 4px;
+            letter-spacing: 0.2px;
+        }
+        .hint i {
+            margin-right: 4px;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 450px) {
+            .todo-card { padding: 20px 16px; }
+            .add-input { padding: 14px 16px; }
+            .add-btn { width: 52px; height: 52px; font-size: 1.6rem; }
+            .filter-btn { padding: 6px 12px; font-size: 0.85rem; }
+            .task-text { font-size: 0.95rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="todo-card">
+        <!-- Шапка -->
+        <div class="header">
+            <h1>мои задачи</h1>
+            <i class="fas fa-clipboard-list" title="Смарт-менеджер задач"></i>
+        </div>
+
+        <!-- Добавление новой задачи -->
+        <div class="add-section">
+            <input type="text" class="add-input" id="newTaskInput" placeholder="Купить молоко..." autofocus>
+            <button class="add-btn" id="addTaskBtn">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+
+        <!-- Блок фильтрации -->
+        <div class="filters" id="filterContainer">
+            <button class="filter-btn active" data-filter="all">Все</button>
+            <button class="filter-btn" data-filter="active">Активные</button>
+            <button class="filter-btn" data-filter="completed">Выполненные</button>
+        </div>
+
+        <!-- Список задач -->
+        <div class="tasks-container" id="tasksList"></div>
+
+        <!-- Нижняя панель: счётчик и очистка выполненных -->
+        <div class="footer-stats">
+            <span class="counter" id="taskCounter">Осталось: 0</span>
+            <button class="clear-completed" id="clearCompletedBtn">
+                <i class="fas fa-trash-alt"></i> Очистить выполненные
+            </button>
+        </div>
+        <div class="hint">
+            <i class="fas fa-mouse-pointer"></i> Двойной клик по тексту — редактировать
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- Инициализация и данные ----------
+            let tasks = [];  // каждый элемент: { id, text, completed }
+            let currentFilter = 'all';   // 'all', 'active', 'completed'
+            let editModeId = null;        // id задачи, которая сейчас редактируется (либо null)
+
+            // DOM элементы
+            const tasksContainer = document.getElementById('tasksList');
+            const newTaskInput = document.getElementById('newTaskInput');
+            const addBtn = document.getElementById('addTaskBtn');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const taskCounterSpan = document.getElementById('taskCounter');
+            const clearCompletedBtn = document.getElementById('clearCompletedBtn');
+
+            // Загрузка из localStorage при старте
+            function loadFromStorage() {
+                const stored = localStorage.getItem('smartTodoTasks');
+                if (stored) {
+                    try {
+                        tasks = JSON.parse(stored);
+                    } catch (e) {
+                        tasks = [];
+                    }
+                } else {
+                    // Несколько примеров для демо (чтобы было не пусто)
+                    tasks = [
+                        { id: Date.now() - 5000, text: 'Сделать зарядку', completed: false },
+                        { id: Date.now() - 4000, text: 'Позвонить маме', completed: false },
+                        { id: Date.now() - 3000, text: 'Купить подарок', completed: true },
+                        { id: Date.now() - 2000, text: 'Выучить JavaScript', completed: false },
+                    ];
+                }
+            }
+
+            // Сохранить в localStorage
+            function saveToStorage() {
+                localStorage.setItem('smartTodoTasks', JSON.stringify(tasks));
+            }
+
+            // Получить задачи по текущему фильтру
+            function getFilteredTasks() {
+                if (currentFilter === 'active') {
+                    return tasks.filter(t => !t.completed);
+                } else if (currentFilter === 'completed') {
+                    return tasks.filter(t => t.completed);
+                } else {
+                    return tasks; // all
+                }
+            }
+
+            // Подсчёт оставшихся активных (для счётчика)
+            function countActive() {
+                return tasks.filter(t => !t.completed).length;
+            }
+
+            // Обновление счётчика внизу
+            function updateCounter() {
+                const left = countActive();
+                taskCounterSpan.textContent = `Осталось: ${left} ${left === 1 ? 'дело' : (left >= 2 && left <= 4 ? 'дела' : 'дел')}`;
+            }
+
+            // Отрисовка списка задач
+            function renderTasks() {
+                const filtered = getFilteredTasks();
+                if (filtered.length === 0) {
+                    // Показываем заглушку, если задач нет
+                    tasksContainer.innerHTML = `<div style="text-align: center; padding: 40px 20px; color: #94a3b8;"><i class="fas fa-check-circle" style="font-size: 2.5rem; opacity: 0.5; margin-bottom: 10px;"></i><p>Тут пока пусто</p></div>`;
+                    return;
+                }
+
+                let html = '';
+                filtered.forEach(task => {
+                    const isCompleted = task.completed;
+                    const checkedClass = isCompleted ? 'checked' : '';
+                    const textClass = isCompleted ? 'completed' : '';
+                    const isEditing = (editModeId === task.id);
+
+                    // Базовая разметка задачи (не в режиме редактирования)
+                    if (!isEditing) {
+                        html += `
+                            <div class="task-item" data-task-id="${task.id}">
+                                <div class="checkbox ${checkedClass}" data-checkbox-id="${task.id}">
+                                    ${isCompleted ? '<i class="fas fa-check"></i>' : ''}
+                                </div>
+                                ${ /* Можно добавить доп. защита от XSS через экранирование — ниже функция */ '' }
+                                <span class="task-text ${textClass}" data-text-id="${task.id}">${escapeHtml(task.text)}</span>
+                                <div class="task-actions">
+                                    <button class="edit-btn" data-edit-id="${task.id}" title="Редактировать"><i class="fas fa-pen"></i></button>
+                                    <button class="delete-btn" data-delete-id="${task.id}" title="Удалить"><i class="fas fa-trash"></i></button>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        // Режим редактирования: показываем поле ввода и кнопки сохранить/отмена
+                        html += `
+                            <div class="task-item" data-task-id="${task.id}" style="background: #f1f5f9; border: 2px solid #8b5cf6; padding: 6px 12px;">
+                                <input type="text" class="task-edit-input" id="editInput-${task.id}" value="${escapeHtml(task.text)}" placeholder="Измените задачу">
+                                <div class="task-actions" style="margin-left: 8px;">
+                                    <button class="edit-btn" id="saveEdit-${task.id}" style="background:#8b5cf6; color:white;" title="Сохранить"><i class="fas fa-check"></i></button>
+                                    <button class="delete-btn" id="cancelEdit-${task.id}" title="Отмена"><i class="fas fa-times"></i></button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                });
+                tasksContainer.innerHTML = html;
+
+                // Если режим редактирования активен, автоматически фокусируемся на поле ввода
+                if (editModeId) {
+                    const editInput = document.getElementById(`editInput-${editModeId}`);
+                    if (editInput) {
+                        editInput.focus();
+                        // выделяем текст
+                        editInput.select();
+                    }
+                }
+            }
+
+            // Простейшая защита от XSS (экранирование)
+            function escapeHtml(unsafe) {
+                return unsafe
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            // Добавление новой задачи
+            function addNewTask() {
+                const text = newTaskInput.value.trim();
+                if (text === '') {
+                    // можно слегка тряхнуть поле
+                    newTaskInput.style.borderColor = '#ef4444';
+                    setTimeout(() => newTaskInput.style.borderColor = '#e2e8f0', 300);
+                    return;
+                }
+                const newTask = {
+                    id: Date.now() + Math.floor(Math.random()*1000),
+                    text: text,
+                    completed: false
+                };
+                tasks.push(newTask);
+                saveToStorage();
+                newTaskInput.value = '';
+                // Если мы находились в режиме редактирования, сбрасываем его (чисто на всякий случай)
+                editModeId = null;
+                // После добавления применяем текущий фильтр (например, если мы на "выполненных", новую не увидим, но это ок)
+                renderTasks();
+                updateCounter();
+                // Возвращаем фокус на поле
+                newTaskInput.focus();
+            }
+
+            // Переключение фильтра
+            function setFilter(filter) {
+                currentFilter = filter;
+                filterBtns.forEach(btn => {
+                    const btnFilter = btn.dataset.filter;
+                    if (btnFilter === filter) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+                // При смене фильтра выходим из режима редактирования
+                if (editModeId) {
+                    editModeId = null;
+                }
+                renderTasks();
+            }
+
+            // Обработка кликов/событий через делегирование
+            tasksContainer.addEventListener('click', (e) => {
+                // 1. Удаление задачи (клик на мусорку)
+                const deleteBtn = e.target.closest('.delete-btn');
+                if (deleteBtn) {
+                    e.preventDefault();
+                    const taskId = deleteBtn.dataset.deleteId;
+                    if (taskId) {
+                        // Если эта задача сейчас в режиме редактирования — выйти из него
+                        if (editModeId && editModeId == taskId) {
+                            editModeId = null;
+                        }
+                        tasks = tasks.filter(t => t.id != taskId);
+                        saveToStorage();
+                        renderTasks();
+                        updateCounter();
+                    }
+                    return;
+                }
+
+                // 2. Переключение чекбокса (клик на сам чекбокс либо на иконку)
+                const checkboxDiv = e.target.closest('.checkbox');
+                if (checkboxDiv) {
+                    const taskId = checkboxDiv.dataset.checkboxId;
+                    if (taskId) {
+                        const task = tasks.find(t => t.id == taskId);
+                        if (task) {
+                            task.completed = !task.completed;
+                            saveToStorage();
+                            // Если мы в режиме редактирования этой же задачи — выключаем редактирование
+                            if (editModeId == taskId) editModeId = null;
+                            renderTasks();
+                            updateCounter();
+                        }
+                    }
+                    return;
+                }
+
+                // 3. Нажатие на кнопку редактирования (иконка карандаша)
+                const editBtn = e.target.closest('.edit-btn');
+                if (editBtn) {
+                    e.preventDefault();
+                    const taskId = editBtn.dataset.editId;
+                    if (!taskId) return;
+
+                    // Если кликнули на ту же задачу, которая уже в режиме — ничего не делаем (можно выйти, но пусть остается)
+                    if (editModeId == taskId) {
+                        // можно сохранить или просто снять, но сделаем так: сохранять не будем, просто выйдем
+                        // editModeId = null;
+                        // renderTasks();
+                        return;
+                    }
+
+                    // Проверим, существует ли задача
+                    const taskExists = tasks.some(t => t.id == taskId);
+                    if (taskExists) {
+                        editModeId = Number(taskId);  // устанавливаем режим редактирования
+                        renderTasks();
+                    }
+                    return;
+                }
+
+                // 4. Двойной клик по тексту задачи — тоже вход в редактирование
+                const textSpan = e.target.closest('.task-text');
+                if (textSpan) {
+                    const taskId = textSpan.dataset.textId;
+                    if (taskId) {
+                        const task = tasks.find(t => t.id == taskId);
+                        if (task && !task.completed) { // можно редактировать любую, но разрешим и выполненные
+                            editModeId = Number(taskId);
+                            renderTasks();
+                        } else if (task && task.completed) {
+                            // Если выполнена — тоже разрешим редактирование? Да, чтобы можно было исправить.
+                            editModeId = Number(taskId);
+                            renderTasks();
+                        }
+                    }
+                    return;
+                }
+            });
+
+            // Отдельно обрабатываем события для сохранения и отмены при редактировании (используем делегирование)
+            tasksContainer.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && e.target.classList.contains('task-edit-input')) {
+                    e.preventDefault();
+                    const inputEl = e.target;
+                    const parentDiv = inputEl.closest('.task-item');
+                    if (parentDiv) {
+                        const taskId = parentDiv.dataset.taskId;
+                        if (taskId && editModeId == taskId) {
+                            saveEdit(taskId, inputEl.value.trim());
+                        }
+                    }
+                } else if (e.key === 'Escape' && e.target.classList.contains('task-edit-input')) {
+                    e.preventDefault();
+                    // Отмена редактирования
+                    editModeId = null;
+                    renderTasks();
+                }
+            });
+
+            // Сохранить изменения при клике на "галочку" внутри режима
+            tasksContainer.addEventListener('click', (e) => {
+                // Сохранение через кнопку с иконкой "check" внутри редактирования
+                const saveBtn = e.target.closest('#saveEdit-\\d+') || e.target.closest('[id^="saveEdit-"]');
+                if (saveBtn) {
+                    const idStr = saveBtn.id.replace('saveEdit-', '');
+                    const taskId = Number(idStr);
+                    if (taskId && editModeId == taskId) {
+                        const inputField = document.getElementById(`editInput-${taskId}`);
+                        if (inputField) {
+                            saveEdit(taskId, inputField.value.trim());
+                        }
+                    }
+                    return;
+                }
+
+                // Отмена через крестик внутри редактирования
+                const cancelBtn = e.target.closest('[id^="cancelEdit-"]');
+                if (cancelBtn) {
+                    e.preventDefault();
+                    editModeId = null;
+                    renderTasks();
+                    return;
+                }
+            });
+
+            function saveEdit(taskId, newText) {
+                if (newText === '') {
+                    // Можно предупредить и не сохранять, но оставим задачу без изменений
+                    const task = tasks.find(t => t.id == taskId);
+                    if (task) newText = task.text; // возвращаем старый текст
+                }
+                const task = tasks.find(t => t.id == taskId);
+                if (task) {
+                    task.text = newText;
+                    saveToStorage();
+                }
+                editModeId = null;
+                renderTasks();
+                updateCounter();
+            }
+
+            // Обработка фильтров (клик на кнопки)
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const filter = btn.dataset.filter;
+                    setFilter(filter);
+                });
+            });
+
+            // Кнопка очистить выполненные
+            clearCompletedBtn.addEventListener('click', () => {
+                tasks = tasks.filter(t => !t.completed);
+                if (editModeId) {
+                    // проверим, не удалили ли мы задачу, которая была в режиме редактирования
+                    const stillExists = tasks.some(t => t.id == editModeId);
+                    if (!stillExists) editModeId = null;
+                }
+                saveToStorage();
+                renderTasks();
+                updateCounter();
+            });
+
+            // Добавление по кнопке +
+            addBtn.addEventListener('click', addNewTask);
+            // Добавление по Enter в поле ввода
+            newTaskInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    addNewTask();
+                }
+            });
+
+            // Инициализация приложения
+            loadFromStorage();
+            setFilter('all');  // отрисовка с фильтром и обновлением active-класса
+            updateCounter();
+
+            // Дополнительно: если клик вне редактора (но глобально) – можно оставить, но не усложняем
+            // просто корректно работает отмена по esc и кнопке.
+        })();
+    </script>
+</body>
+</html>
